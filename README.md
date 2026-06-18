@@ -34,7 +34,7 @@ sudo apt install libnotify-bin pulseaudio-utils
 ### 1. Clone repository
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/battery-alert-linux.git
+git clone https://github.com/PratyushSingh2002/battery-alert-linux.git
 cd battery-alert-linux
 ```
 
