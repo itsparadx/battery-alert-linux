@@ -1,4 +1,4 @@
-# Battery Alert settings. Restart Battery Alert after changing them.
+# Overjuice settings. Restart Overjuice after changing them.
 
 # Alert at this battery percentage while charging (1-100)
 THRESHOLD=80
