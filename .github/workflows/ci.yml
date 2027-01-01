@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Lint
+        run: shellcheck -x -S warning battery_alert.sh install.sh tests/test_linux.sh
+      - name: Test
+        run: bash tests/test_linux.sh
+      - name: Install and remove the real systemd service
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq libnotify-bin
+          sudo loginctl enable-linger "$USER"
+          sudo systemctl start "user@$(id -u).service"
+          export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+
+          ./install.sh --threshold 85
+          sleep 3
+          systemctl --user status --no-pager battery-alert.service
+          systemctl --user is-enabled battery-alert.service
+
+          ./install.sh --uninstall
+          if systemctl --user is-active battery-alert.service; then exit 1; fi
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Lint
+        shell: pwsh
+        run: |
+          $problems = Invoke-ScriptAnalyzer -Path . -Recurse -Severity Warning, Error -ExcludeRule PSAvoidUsingWriteHost
+          $problems | Format-Table -AutoSize -Wrap
+          if ($problems) { exit 1 }
+      - name: Test
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tests\test_windows.ps1
