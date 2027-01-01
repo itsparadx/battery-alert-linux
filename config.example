@@ -1,0 +1,10 @@
+# Battery Alert settings. Restart Battery Alert after changing them.
+
+# Alert at this battery percentage while charging (1-100)
+THRESHOLD=80
+
+# Seconds between repeated alerts (5-3600)
+REPEAT_SECONDS=20
+
+# Play a sound with each alert (on/off)
+SOUND=on

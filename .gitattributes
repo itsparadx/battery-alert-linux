@@ -1,3 +1,4 @@
 # Bash and systemd files must keep Linux line endings, even when cloned on Windows
 *.sh      text eol=lf
 *.service text eol=lf
+config.example text eol=lf
