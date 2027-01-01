@@ -30,7 +30,7 @@ Add-Type -AssemblyName System.Windows.Forms
 $null = [Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime]
 $null = [Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom, ContentType = WindowsRuntime]
 
-function Write-Log($Message) {
+function Write-AlertLog($Message) {
     # Start over at 1 MB so the log cannot fill the disk
     if ((Test-Path -LiteralPath $LogFile) -and (Get-Item -LiteralPath $LogFile).Length -gt 1MB) {
         Remove-Item -LiteralPath $LogFile
@@ -60,7 +60,7 @@ function Import-Config {
             $Settings.SOUND = $value
         }
         else {
-            Write-Log "Ignoring invalid setting: $line"
+            Write-AlertLog "Ignoring invalid setting: $line"
         }
     }
 }
@@ -115,7 +115,7 @@ function Invoke-Check {
     $battery = Get-Battery
 
     if (-not $battery) {
-        if (-not $State.BatteryMissing) { Write-Log 'No battery found, waiting for one' }
+        if (-not $State.BatteryMissing) { Write-AlertLog 'No battery found, waiting for one' }
         $State.BatteryMissing = $true
         $State.Alerting = $false
         return $PollSeconds
@@ -123,7 +123,7 @@ function Invoke-Check {
     $State.BatteryMissing = $false
 
     if ($battery.Charging -and ($State.Alerting -or $battery.Capacity -ge $Settings.THRESHOLD)) {
-        if (-not $State.Alerting) { Write-Log "Alerting, battery at $($battery.Capacity)%" }
+        if (-not $State.Alerting) { Write-AlertLog "Alerting, battery at $($battery.Capacity)%" }
         $State.Alerting = $true
         Show-Alert $battery.Capacity
         return $Settings.REPEAT_SECONDS
@@ -131,7 +131,7 @@ function Invoke-Check {
 
     if ($State.Alerting) {
         $State.Alerting = $false
-        Write-Log "No longer charging, battery at $($battery.Capacity)%"
+        Write-AlertLog "No longer charging, battery at $($battery.Capacity)%"
         Clear-Alert
     }
     return $PollSeconds
@@ -147,7 +147,7 @@ function Invoke-SafeCheck {
     catch {
         if ("$_" -ne $State.LastError) {
             $State.LastError = "$_"
-            try { Write-Log "Error: $_" } catch { $null = $_ }    # for example, the disk is full
+            try { Write-AlertLog "Error: $_" } catch { $null = $_ }    # for example, the disk is full
         }
         return $PollSeconds
     }
@@ -166,7 +166,7 @@ if ($Test) {
     exit
 }
 
-Write-Log "Battery Alert $AppVersion started, threshold $($Settings.THRESHOLD)%"
+Write-AlertLog "Battery Alert $AppVersion started, threshold $($Settings.THRESHOLD)%"
 while ($true) {
     Start-Sleep -Seconds (Invoke-SafeCheck)
 }

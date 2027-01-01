@@ -73,7 +73,7 @@ try {
     Assert-Equal 'an error does not stop the program' 10 (Invoke-SafeCheck)
     Assert-Equal 'a repeated error is logged only once' 1 @(Get-Content $LogFile).Count
     [IO.File]::WriteAllText($LogFile, 'x' * 1100000)
-    Write-Log 'new'
+    Write-AlertLog 'new'
     Assert-Equal 'a large log is started over' $true ((Get-Item $LogFile).Length -lt 100)
 
     # --- Installer, in temporary folders
