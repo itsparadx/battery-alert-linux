@@ -16,7 +16,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Lint
-        run: shellcheck -x -S warning battery_alert.sh install.sh tests/test_linux.sh
+        run: shellcheck -x -S warning overjuice.sh install.sh tests/test_linux.sh
       - name: Test
         run: bash tests/test_linux.sh
       - name: Install and remove the real systemd service
@@ -29,11 +29,11 @@ jobs:
 
           ./install.sh --threshold 85
           sleep 3
-          systemctl --user status --no-pager battery-alert.service
-          systemctl --user is-enabled battery-alert.service
+          systemctl --user status --no-pager overjuice.service
+          systemctl --user is-enabled overjuice.service
 
           ./install.sh --uninstall
-          if systemctl --user is-active battery-alert.service; then exit 1; fi
+          if systemctl --user is-active overjuice.service; then exit 1; fi
 
   windows:
     runs-on: windows-latest

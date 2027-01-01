@@ -1,5 +1,5 @@
 #Requires -PSEdition Desktop
-# Battery Alert for Windows: notifies you to unplug the charger at a set battery level.
+# Overjuice for Windows: notifies you to unplug the charger at a set battery level.
 # Needs only Windows PowerShell 5.1, which ships with Windows.
 
 param(
@@ -11,15 +11,19 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-$AppVersion  = '1.0.1'
+$AppVersion  = '1.1.0'
 $ConfigFile  = Join-Path $PSScriptRoot 'config.txt'
-$LogFile     = Join-Path $PSScriptRoot 'battery_alert.log'
+$LogFile     = Join-Path $PSScriptRoot 'overjuice.log'
 $SoundFile   = "$env:WINDIR\Media\Alarm01.wav"
 $PollSeconds = 10
 
-# Windows only shows notifications from a registered app, so use PowerShell's own ID
-$AppId = '{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe'
-$Tag   = 'battery-alert'
+# Windows only shows notifications from a registered app. The installer registers Overjuice;
+# until then, use PowerShell's own ID.
+$AppId = 'Overjuice'
+if (-not (Test-Path "HKCU:\Software\Classes\AppUserModelId\$AppId")) {
+    $AppId = '{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe'
+}
+$Tag = 'overjuice'
 
 # Defaults, overridden by the config file
 $Settings = @{ THRESHOLD = 80; REPEAT_SECONDS = 20; SOUND = 'on' }
@@ -89,7 +93,7 @@ function Show-Alert($Capacity) {
     $xml.LoadXml(@"
 <toast scenario="reminder">
   <visual><binding template="ToastGeneric">
-    <text>Battery Alert</text>
+    <text>Enough juice!</text>
     <text>$text</text>
   </binding></visual>
   <actions><action activationType="system" arguments="dismiss" content=""/></actions>
@@ -166,7 +170,7 @@ if ($Test) {
     exit
 }
 
-Write-AlertLog "Battery Alert $AppVersion started, threshold $($Settings.THRESHOLD)%"
+Write-AlertLog "Overjuice $AppVersion started, threshold $($Settings.THRESHOLD)%"
 while ($true) {
     Start-Sleep -Seconds (Invoke-SafeCheck)
 }

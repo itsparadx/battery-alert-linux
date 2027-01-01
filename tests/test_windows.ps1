@@ -4,7 +4,7 @@
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path $PSScriptRoot
-$tmp  = Join-Path ([IO.Path]::GetTempPath()) "battery-alert-test-$PID"
+$tmp  = Join-Path ([IO.Path]::GetTempPath()) "overjuice-test-$PID"
 $null = New-Item -ItemType Directory $tmp
 $failed = $false
 
@@ -17,7 +17,7 @@ function Assert-Equal($Name, $Expected, $Actual) {
 }
 
 try {
-    . (Join-Path $repo 'windows\battery_alert.ps1')
+    . (Join-Path $repo 'windows\overjuice.ps1')
     $LogFile    = Join-Path $tmp 'test.log'
     $ConfigFile = Join-Path $tmp 'config.txt'
 
@@ -80,17 +80,19 @@ try {
     $inst = Join-Path $tmp 'installed here'
     $startup = Join-Path $tmp 'startup'
     $null = New-Item -ItemType Directory $startup
+    $appId = "Overjuice.Test.$PID"
+    $appKey = "HKCU:\Software\Classes\AppUserModelId\$appId"
     function Install([string[]]$Options) {
-        $null = powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$repo\windows\install.ps1" -InstallDir $inst -StartupDir $startup @Options
+        $null = powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$repo\windows\install.ps1" -InstallDir $inst -StartupDir $startup -AppId $appId @Options
         $LASTEXITCODE
     }
     function Get-Running {
         @(Get-CimInstance Win32_Process -Filter "Name = 'powershell.exe'" |
-            Where-Object { "$($_.CommandLine)".Contains("$inst\battery_alert.ps1") }).Count
+            Where-Object { "$($_.CommandLine)".Contains("$inst\overjuice.ps1") }).Count
     }
     function Wait-Log($Count) {
         foreach ($i in 1..60) {
-            $lines = @(Get-Content "$inst\battery_alert.log" -ErrorAction SilentlyContinue | Where-Object { $_ -match 'started' })
+            $lines = @(Get-Content "$inst\overjuice.log" -ErrorAction SilentlyContinue | Where-Object { $_ -match 'started' })
             if ($lines.Count -ge $Count) { break }
             Start-Sleep -Milliseconds 500
         }
@@ -100,7 +102,9 @@ try {
 
     Assert-Equal 'install succeeds' 0 (Install)
     Assert-Equal 'it starts' 'threshold 80%' (Wait-Log 1)
-    Assert-Equal 'a login shortcut is created' $true (Test-Path "$startup\Battery Alert.lnk")
+    Assert-Equal 'a login shortcut is created' $true (Test-Path "$startup\Overjuice.lnk")
+    Assert-Equal 'notifications use its name' 'Overjuice' (Get-ItemProperty $appKey).DisplayName
+    Assert-Equal 'notifications use its icon' $true (Test-Path (Get-ItemProperty $appKey).IconUri)
     Assert-Equal 'threshold option succeeds' 0 (Install '-Threshold', '85')
     Assert-Equal 'it restarts with the new threshold' 'threshold 85%' (Wait-Log 2)
     Assert-Equal 'updating succeeds' 0 (Install)
@@ -115,6 +119,7 @@ try {
     Assert-Equal 'nothing is running' 0 (Get-Running)
     Assert-Equal 'every file is removed' '' (Get-ChildItem $startup, $inst -ErrorAction SilentlyContinue)
     Assert-Equal 'the install folder is removed' $false (Test-Path $inst)
+    Assert-Equal 'the notification name is removed' $false (Test-Path $appKey)
 
     # Windows drops the quotes around a path without spaces when it starts the program
     $inst = Join-Path $tmp 'installed'
@@ -123,6 +128,26 @@ try {
     Assert-Equal 'path without spaces: only one copy is running' 1 (Get-Running)
     $null = Install '-Uninstall'
     Assert-Equal 'path without spaces: uninstall stops it' 0 (Get-Running)
+
+    # --- Moving over from Battery Alert, the name before 1.1.0
+    $old = Join-Path $tmp 'BatteryAlert'
+    function Add-OldInstall {
+        $null = New-Item -ItemType Directory $old
+        [IO.File]::WriteAllText("$old\battery_alert.ps1", 'Start-Sleep 120')
+        [IO.File]::WriteAllText("$old\config.txt", 'THRESHOLD=70')
+        [IO.File]::WriteAllText("$old\battery_alert.log", 'old')
+        [IO.File]::WriteAllText("$startup\Battery Alert.lnk", 'old')
+        Start-Process powershell.exe -WindowStyle Hidden -PassThru -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File $old\battery_alert.ps1"
+    }
+    $oldCopy = Add-OldInstall
+    $null = Install
+    Assert-Equal 'the old settings are kept' 'threshold 70%' (Wait-Log 1)
+    Assert-Equal 'the old copy is stopped' $true $oldCopy.HasExited
+    Assert-Equal 'the old files are removed' 'Overjuice.lnk' (Get-ChildItem $startup, $old -ErrorAction SilentlyContinue).Name
+    $null = Install '-Uninstall'
+    $oldCopy = Add-OldInstall
+    $null = Install '-Uninstall'
+    Assert-Equal 'uninstall also removes the old install' 'True ' "$($oldCopy.HasExited) $(Get-ChildItem $startup, $old -ErrorAction SilentlyContinue)"
 }
 finally {
     # Also stops the installed copy if a test failed halfway

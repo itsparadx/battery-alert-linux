@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installs Battery Alert for the current user. Do not run it with sudo.
+# Installs Overjuice for the current user. Do not run it with sudo.
 #   ./install.sh                  install, or update an existing install
 #   ./install.sh --threshold 85   alert at 85% (saved in the config file)
 #   ./install.sh --uninstall      stop it and remove everything
@@ -8,13 +8,26 @@ set -euo pipefail
 
 source_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 config_home=${XDG_CONFIG_HOME:-$HOME/.config}
-script=$HOME/.local/bin/battery_alert.sh    # the systemd service expects it here
-service=$config_home/systemd/user/battery-alert.service
-config=$config_home/battery-alert/config
+script=$HOME/.local/bin/overjuice    # the systemd service expects it here
+service=$config_home/systemd/user/overjuice.service
+config=$config_home/overjuice/config
+icon=${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/scalable/apps/overjuice.svg
+
+# Before version 1.1.0, Overjuice was called Battery Alert
+old_script=$HOME/.local/bin/battery_alert.sh
+old_service=$config_home/systemd/user/battery-alert.service
+old_config=$config_home/battery-alert/config
 
 fail() {
     echo "Error: $*" >&2
     exit 1
+}
+
+# remove SERVICE_FILE SCRIPT CONFIG [OTHER_FILE...]
+remove() {
+    systemctl --user disable --now "$(basename "$1")" 2>/dev/null || true
+    rm -f "$@"
+    rmdir "$(dirname "$3")" 2>/dev/null || true
 }
 
 threshold=
@@ -36,11 +49,10 @@ done
 command -v systemctl >/dev/null || fail "systemd is required"
 
 if [[ "$uninstall" == yes ]]; then
-    systemctl --user disable --now battery-alert.service 2>/dev/null || true
-    rm -f "$script" "$service" "$config"
-    rmdir "$(dirname "$config")" 2>/dev/null || true
+    remove "$service" "$script" "$config" "$icon"
+    remove "$old_service" "$old_script" "$old_config"
     systemctl --user daemon-reload
-    echo "Battery Alert was removed."
+    echo "Overjuice was removed."
     exit
 fi
 
@@ -49,8 +61,17 @@ command -v notify-send >/dev/null ||
 command -v paplay >/dev/null ||
     echo "Note: paplay is missing, so alerts will be silent. On Ubuntu or Debian: sudo apt install pulseaudio-utils"
 
-install -D -m 755 "$source_dir/battery_alert.sh" "$script"
-install -D -m 644 "$source_dir/systemd/battery-alert.service" "$service"
+if [[ -e "$old_service" || -e "$old_script" ]]; then
+    if [[ -e "$old_config" && ! -e "$config" ]]; then
+        install -D -m 644 "$old_config" "$config"
+    fi
+    remove "$old_service" "$old_script" "$old_config"
+    echo "Moved your Battery Alert install to Overjuice."
+fi
+
+install -D -m 755 "$source_dir/overjuice.sh" "$script"
+install -D -m 644 "$source_dir/systemd/overjuice.service" "$service"
+install -D -m 644 "$source_dir/assets/overjuice.svg" "$icon"
 [[ -e "$config" ]] || install -D -m 644 "$source_dir/config.example" "$config"
 if [[ -n "$threshold" ]]; then
     sed -i "s/^[[:space:]]*THRESHOLD[[:space:]]*=.*/THRESHOLD=$threshold/" "$config"
@@ -58,8 +79,8 @@ if [[ -n "$threshold" ]]; then
 fi
 
 systemctl --user daemon-reload
-systemctl --user enable battery-alert.service
-systemctl --user restart battery-alert.service
+systemctl --user enable overjuice.service
+systemctl --user restart overjuice.service
 
-echo "Battery Alert is running and will start at every login."
+echo "Overjuice is running and will start at every login."
 echo "Settings: $config"

@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# Battery Alert for Linux: notifies you to unplug the charger at a set battery level.
+# Overjuice for Linux: notifies you to unplug the charger at a set battery level.
 
-VERSION=1.0.1
+VERSION=1.1.0
 
 POWER_DIR=/sys/class/power_supply
-CONFIG_FILE=${XDG_CONFIG_HOME:-$HOME/.config}/battery-alert/config
+CONFIG_FILE=${XDG_CONFIG_HOME:-$HOME/.config}/overjuice/config
+ICON_FILE=${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/scalable/apps/overjuice.svg
 SOUND_FILE=/usr/share/sounds/freedesktop/stereo/alarm-clock-elapsed.oga
 POLL_SECONDS=10
 
@@ -82,7 +83,8 @@ read_battery() {
 
 # Fails if the notification could not be shown
 send_alert() {
-    local args=(-u critical) new_id result=0
+    local args=(-u critical -a Overjuice) new_id result=0
+    [[ ! -r "$ICON_FILE" ]] || args+=(-i "$ICON_FILE")
 
     # Newer versions of notify-send can replace the last alert instead of piling them up
     if notify-send --help 2>/dev/null | grep -q -- --replace-id; then
@@ -90,7 +92,7 @@ send_alert() {
         [[ -z "$notification_id" ]] || args+=(--replace-id "$notification_id")
     fi
 
-    if new_id=$(notify-send "${args[@]}" "Battery Alert" "Battery at ${capacity}% — Unplug charger"); then
+    if new_id=$(notify-send "${args[@]}" "Enough juice!" "Battery at ${capacity}% — Unplug charger"); then
         notification_id=$new_id
     else
         log "Could not show the notification"
@@ -130,7 +132,7 @@ check() {
 
 usage() {
     cat <<USAGE
-Usage: battery_alert.sh [--test | --version | --help]
+Usage: overjuice [--test | --version | --help]
 
 Without options, watches the battery until stopped.
   --test     show one alert now and exit
@@ -150,7 +152,7 @@ main() {
     esac
 
     load_config
-    log "Battery Alert $VERSION started, threshold ${THRESHOLD}%"
+    log "Overjuice $VERSION started, threshold ${THRESHOLD}%"
     while true; do
         check
         sleep "$delay"
