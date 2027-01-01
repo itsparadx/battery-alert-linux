@@ -18,10 +18,14 @@ $config   = Join-Path $InstallDir 'config.txt'
 $log      = Join-Path $InstallDir 'battery_alert.log'
 $shortcut = Join-Path $StartupDir 'Battery Alert.lnk'
 
-# Stop the copy that is already running, if any
-Get-CimInstance Win32_Process -Filter "Name = 'powershell.exe'" |
-    Where-Object { $_.CommandLine -and $_.CommandLine.IndexOf("-File `"$script`"", [StringComparison]::OrdinalIgnoreCase) -ge 0 } |
-    ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+# Stop the copy that is already running, if any.
+# Windows drops the quotes around the path when it has no spaces, so they are optional here.
+$pattern = '-File "?' + [regex]::Escape($script)
+$running = @(Get-CimInstance Win32_Process -Filter "Name = 'powershell.exe'" | Where-Object { $_.CommandLine -match $pattern })
+if ($running) {
+    $running | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+    Start-Sleep -Seconds 1    # until it has let go of the install folder
+}
 
 if ($Uninstall) {
     $shortcut, $script, $config, $log | Where-Object { Test-Path -LiteralPath $_ } | ForEach-Object { Remove-Item -LiteralPath $_ }

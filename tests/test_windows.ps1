@@ -4,7 +4,7 @@
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path $PSScriptRoot
-$tmp  = Join-Path ([IO.Path]::GetTempPath()) "battery alert test $PID"
+$tmp  = Join-Path ([IO.Path]::GetTempPath()) "battery-alert-test-$PID"
 $null = New-Item -ItemType Directory $tmp
 $failed = $false
 
@@ -86,7 +86,7 @@ try {
     }
     function Get-Running {
         @(Get-CimInstance Win32_Process -Filter "Name = 'powershell.exe'" |
-            Where-Object { "$($_.CommandLine)".Contains("-File `"$inst\battery_alert.ps1`"") }).Count
+            Where-Object { "$($_.CommandLine)".Contains("$inst\battery_alert.ps1") }).Count
     }
     function Wait-Log($Count) {
         foreach ($i in 1..60) {
@@ -115,6 +115,14 @@ try {
     Assert-Equal 'nothing is running' 0 (Get-Running)
     Assert-Equal 'every file is removed' '' (Get-ChildItem $startup, $inst -ErrorAction SilentlyContinue)
     Assert-Equal 'the install folder is removed' $false (Test-Path $inst)
+
+    # Windows drops the quotes around a path without spaces when it starts the program
+    $inst = Join-Path $tmp 'installed'
+    $null = Install; $null = Wait-Log 1
+    $null = Install; $null = Wait-Log 2
+    Assert-Equal 'path without spaces: only one copy is running' 1 (Get-Running)
+    $null = Install '-Uninstall'
+    Assert-Equal 'path without spaces: uninstall stops it' 0 (Get-Running)
 }
 finally {
     # Also stops the installed copy if a test failed halfway

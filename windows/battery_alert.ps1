@@ -11,7 +11,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-$AppVersion  = '1.0.0'
+$AppVersion  = '1.0.1'
 $ConfigFile  = Join-Path $PSScriptRoot 'config.txt'
 $LogFile     = Join-Path $PSScriptRoot 'battery_alert.log'
 $SoundFile   = "$env:WINDIR\Media\Alarm01.wav"

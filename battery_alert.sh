@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Battery Alert for Linux: notifies you to unplug the charger at a set battery level.
 
-VERSION=1.0.0
+VERSION=1.0.1
 
 POWER_DIR=/sys/class/power_supply
 CONFIG_FILE=${XDG_CONFIG_HOME:-$HOME/.config}/battery-alert/config
