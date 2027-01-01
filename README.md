@@ -1,6 +1,9 @@
-# Battery Alert Linux
+# Battery Alert for Linux and Windows
 
-A lightweight Bash + systemd battery monitoring service for Linux that sends notifications when battery reaches a threshold while charging.
+A lightweight battery monitor that sends notifications when battery reaches a threshold while charging.
+
+- **Linux:** Bash + systemd ([instructions](#linux))
+- **Windows:** PowerShell, nothing extra to install ([instructions](#windows))
 
 ## Features
 
@@ -8,10 +11,69 @@ A lightweight Bash + systemd battery monitoring service for Linux that sends not
 - Alerts when battery reaches 80% while charging
 - Repeats notification until charger is unplugged
 - Optional sound alert
-- Auto-starts on login using systemd user service
-- Restarts automatically if it crashes
+- Auto-starts on login (systemd user service on Linux, Startup folder on Windows)
+- Keeps running after errors
 
 ---
+
+# Windows
+
+## Requirements
+
+- Windows 10 or 11
+- Windows PowerShell 5.1 (already included in Windows)
+
+Administrator rights are not needed.
+
+## Installation
+
+Open PowerShell and run:
+
+```powershell
+git clone https://github.com/PratyushSingh2002/battery-alert-linux.git
+cd battery-alert-linux
+powershell -ExecutionPolicy Bypass -File windows\install.ps1
+```
+
+This will:
+- Start immediately, in the background with no window
+- Auto-start on every login
+
+## Test the Notification
+
+Shows one alert right away, even if the battery is not charging:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File windows\battery_alert.ps1 -Test
+```
+
+If you hear the sound but see nothing, check that Do Not Disturb is off and that notifications are allowed for Windows PowerShell in **Settings > System > Notifications**.
+
+## Change Battery Threshold
+
+Run the installer again with the percentage you want:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File windows\install.ps1 -Threshold 85
+```
+
+Use the same command after editing `windows\battery_alert.ps1`. Without `-Threshold` it goes back to 80.
+
+## View Logs
+
+```powershell
+Get-Content "$env:LOCALAPPDATA\BatteryAlert\battery_alert.log" -Tail 20
+```
+
+## Uninstall
+
+```powershell
+powershell -ExecutionPolicy Bypass -File windows\install.ps1 -Uninstall
+```
+
+---
+
+# Linux
 
 ## Requirements
 
@@ -149,7 +211,18 @@ ls /sys/class/power_supply/
 
 ---
 
-## How It Works
+## Uninstall
+
+```bash
+systemctl --user disable --now battery-alert.service
+rm ~/.config/systemd/user/battery-alert.service
+rm ~/.local/bin/battery_alert.sh
+systemctl --user daemon-reload
+```
+
+---
+
+# How It Works
 
 The script continuously checks:
 - Battery percentage
@@ -163,22 +236,11 @@ Then it:
 - Sends a critical desktop notification
 - Optionally plays sound
 - Repeats every 20 seconds
-- Stops once charger is unplugged (`Discharging`)
+- Stops once the battery is no longer charging (charger unplugged, or battery full)
 
 ---
 
-## Uninstall
-
-```bash
-systemctl --user disable --now battery-alert.service
-rm ~/.config/systemd/user/battery-alert.service
-rm ~/.local/bin/battery_alert.sh
-systemctl --user daemon-reload
-```
-
----
-
-## Notes
+# Notes
 
 This project does **not** physically stop battery charging.  
 It only notifies the user.
